@@ -1,0 +1,112 @@
+Summary of the Requirement
+
+You have a setup with two laptops and an external monitor that is connected to two HDMI ports on the same monitor: HDMI1 and HDMI2. The goal is to manage the display behavior such that:
+
+When Laptop 1 is connected to HDMI1, the external monitor shows the display, and you can extend the screen as expected.
+
+When Laptop 1 disconnects (via the DisplaySwitch.exe /internal command), the external monitor will no longer show Laptop 1’s display, but the monitor remains physically connected to HDMI1.
+
+When Laptop 2 is connected to HDMI2, it automatically takes over the monitor display (since HDMI1 is now disconnected).
+
+When Laptop 2 is disconnected or turned off, the expectation is that the monitor should automatically switch back to Laptop 1's HDMI1 connection, but currently, it does not automatically re-enable.
+
+The challenge is that after disconnecting Laptop 1 via DisplaySwitch.exe /internal, Windows does not send the signal to HDMI1 to automatically "wake up" when the second laptop (HDMI2) is disconnected. The monitor shows "no signal" instead, because HDMI1 has been disabled by the DisplaySwitch.exe command.
+
+Desired Outcome:
+
+When the second laptop (HDMI2) is disconnected or powered off, the external monitor should automatically re-enable the display from Laptop 1 connected via HDMI1 without requiring any additional manual commands.
+
+Core Problem:
+
+After running DisplaySwitch.exe /internal, Windows stops sending the display signal to the external monitor. The monitor doesn’t automatically switch back to HDMI1 when HDMI2 is disconnected, even though the physical connection to HDMI1 remains intact.
+
+Proposed Solution:
+
+Use MultiMonitorTool:
+
+MultiMonitorTool (a third-party tool) can be used to force-enable the HDMI1 display after it has been disconnected.
+
+After running DisplaySwitch.exe /internal, the tool can be invoked to re-enable the display on HDMI1 so that it becomes active again.
+
+Sample Batch Script with MultiMonitorTool:
+
+@echo off
+:: Disconnect external display (HDMI1)
+DisplaySwitch.exe /internal
+Echo Monitor Disconnected
+Timeout 5
+
+:: Use MultiMonitorTool to force the reactivation of HDMI1 (Primary monitor)
+Start-Process "C:\path\to\MultiMonitorTool.exe" -ArgumentList "/enable 1"
+
+:: Pause to allow monitor to reactivate
+Timeout 10
+
+:: Finish and exit
+exit
+
+
+This script first disconnects the external display (HDMI1) via DisplaySwitch.exe /internal, then forces the re-enabling of HDMI1 using MultiMonitorTool (/enable 1).
+
+The /enable 1 argument tells MultiMonitorTool to re-enable the first monitor, which corresponds to HDMI1 (the first laptop’s connection).
+
+Use WMI or PowerShell (Alternative approach):
+
+You can use PowerShell with WMI queries to simulate monitor detection, though it might not be as effective as MultiMonitorTool for re-enabling specific monitors.
+
+Automation:
+
+You can automate the detection/re-enabling process with tools like AutoHotkey or a batch script bound to a hotkey, so you don’t have to manually run the script each time.
+
+Alternative Method:
+
+Use PowerShell to trigger a fresh monitor detection (though less effective than MultiMonitorTool):
+
+# Force Windows to detect all monitors again, which should re-enable HDMI1
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class Monitor
+{
+    [DllImport("user32.dll")]
+    public static extern int EnumDisplayDevices(string deviceName, int deviceIndex, ref DISPLAY_DEVICE displayDevice, int dwFlags);
+    [DllImport("user32.dll")]
+    public static extern int EnumDisplaySettings(string deviceName, int modeNum, ref DEVMODE devMode);
+    public const int ENUM_CURRENT_SETTINGS = 0x0;
+    public const int ENUM_REGISTRY_SETTINGS = 0x1;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAY_DEVICE
+    {
+        public int cb;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string deviceName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string deviceString;
+        public int stateFlags;
+        public int stateMask;
+        public int deviceId;
+        public int deviceVersion;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DEVMODE
+    {
+        public int dmSize;
+        public int dmPelsWidth;
+        public int dmPelsHeight;
+        public int dmBitsPerPel;
+        public int dmFields;
+    }
+}
+"@
+# Force a display detection by re-enabling the display settings
+[Monitor]::EnumDisplayDevices(null, 0, [ref]$displayDevice, 0)
+[Monitor]::EnumDisplaySettings(null, 0, [ref]$devMode, 0)
+
+
+This PowerShell script forces Windows to enumerate connected displays again, but it is less reliable compared to MultiMonitorTool.
+
+Conclusion:
+
+The main issue is that Windows is not re-enabling HDMI1 automatically after the second laptop is disconnected, due to the use of DisplaySwitch.exe /internal. The most reliable solution is to use MultiMonitorTool to force-enable HDMI1 when the second laptop (HDMI2) is turned off or disconnected.
