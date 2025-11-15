@@ -1,5 +1,5 @@
 @echo off
-REM Display switcher
+REM Display switcher for external monitors
 REM DisplaySwitch.exe 3
 DisplaySwitch.exe /extend
 Echo Monitor Extended
